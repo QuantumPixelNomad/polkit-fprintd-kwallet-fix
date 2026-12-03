@@ -1,0 +1,29 @@
+#%PAM-1.0
+# Local override of /usr/lib/pam.d/polkit-1.
+#
+# Why this file exists:
+#   common-auth ends with "auth optional pam_kwallet5.so". After a
+#   successful fingerprint check PAM_AUTHTOK is empty, so pam_kwallet5
+#   issues a second "Password:" conversation prompt. The KDE polkit
+#   dialog does not visibly show that second prompt, so the dialog
+#   appears to ignore a successful fingerprint scan until OK is pressed
+#   (OK submits an empty response, kwallet gives up, PAM finishes).
+#   The polkit agent helper only runs pam_authenticate + pam_acct_mgmt
+#   (never pam_open_session), so the kwallet auth hook is useless here.
+#   KWallet still unlocks at login: /etc/pam.d/sddm includes common-auth
+#   and carries its own pam_kwallet5 lines.
+#
+# NOTE: the auth block below is a copy of /etc/pam.d/common-auth minus
+# pam_kwallet5. If you ever change authentication settings with
+# pam-auth-update, mirror those changes here.
+# Rollback: sudo rm /etc/pam.d/polkit-1
+
+auth	[success=2 default=ignore]	pam_fprintd.so max-tries=1 timeout=10
+auth	[success=1 default=ignore]	pam_unix.so nullok try_first_pass
+auth	requisite			pam_deny.so
+auth	required			pam_permit.so
+auth	optional			pam_cap.so
+@include common-account
+@include common-password
+session       required   pam_env.so readenv=1 user_readenv=0
+@include common-session-noninteractive
